@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user profile with server-enforced RBAC role.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "STAFF", "ADMIN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Admin-issued pre-authorization granting STAFF role to an email address.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "department": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "fullName", "department", "grantedBy", "createdAt"]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "A KazNU campus issue report or Kaizen improvement proposal.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "kind": { "type": "string", "enum": ["PROBLEM", "KAIZEN"] },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "location": { "type": "string" },
+        "description": { "type": "string" },
+        "proposedSolution": { "type": "string" },
+        "expectedEffect": { "type": "string" },
+        "status": { "type": "string", "enum": ["NEW", "ASSIGNED", "IN_PROGRESS", "ON_REVIEW", "REWORK", "COMPLETED", "REJECTED"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "assigneeName": { "type": "string" },
+        "assigneeDepartment": { "type": "string" },
+        "deadlineHours": { "type": "integer" },
+        "dueAtMillis": { "type": "integer" },
+        "reactionMinutes": { "type": "integer" },
+        "resolutionMinutes": { "type": "integer" },
+        "overdue": { "type": "boolean" },
+        "reopenedCount": { "type": "integer" },
+        "delayReason": { "type": "string" },
+        "completionComment": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "feasibilityNote": { "type": "string" },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "resourceEstimate": { "type": "string" },
+        "beforePhotoBase64": { "type": "string" },
+        "afterPhotoBase64": { "type": "string" },
+        "rating": { "type": "integer" },
+        "ratingFeedback": { "type": "string" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorUid", "kind", "title", "category", "location", "description",
+        "proposedSolution", "expectedEffect", "status", "priority",
+        "assigneeName", "assigneeDepartment", "deadlineHours", "dueAtMillis",
+        "reactionMinutes", "resolutionMinutes", "overdue", "reopenedCount",
+        "delayReason", "completionComment", "rejectionReason", "feasibilityNote",
+        "riskLevel", "resourceEstimate", "beforePhotoBase64", "afterPhotoBase64",
+        "rating", "ratingFeedback", "authorName", "createdAt", "updatedAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "KazNU executor / maintenance staff profile.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "department": { "type": "string" },
+        "specialization": { "type": "string" },
+        "phone": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "department", "specialization", "phone", "active", "createdAt", "updatedAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Immutable operation audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "ticketId": { "type": "string" },
+        "ticketTitle": { "type": "string" },
+        "actorRole": { "type": "string", "enum": ["USER", "STAFF", "ADMIN", "SYSTEM"] },
+        "actorName": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "ticketId", "ticketTitle", "actorRole", "actorName", "action", "details", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Role- and recipient-scoped in-app notification.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "ticketId": { "type": "string" },
+        "targetRole": { "type": "string", "enum": ["USER", "STAFF", "ADMIN"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "unread": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "ticketId", "targetRole", "title", "message", "unread", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/user_accounts/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User profiles and RBAC roles"
+    },
+    "/staff_invites/{emailKey}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Admin-managed staff email whitelist"
+    },
+    "/campus_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/Ticket" },
+      "description": "Shared KazNU issue reports and Kaizen ideas"
+    },
+    "/campus_staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "KazNU staff roster"
+    },
+    "/campus_history/{historyId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Operation audit log"
+    },
+    "/campus_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Notifications scoped to recipientUid or STAFF role"
+    }
+  }
+}

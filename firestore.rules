@@ -1,0 +1,316 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'aminadavletbek32@gmail.com';
+    }
+
+    function hasAccount() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/user_accounts/$(request.auth.uid));
+    }
+
+    function accountRole() {
+      return get(/databases/$(database)/documents/user_accounts/$(request.auth.uid)).data.role;
+    }
+
+    function isStaff() {
+      return isSignedIn() && (isAdmin() || (hasAccount() && accountRole() == 'STAFF'));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(emailKey) {
+      return emailKey is string &&
+             emailKey.size() >= 5 &&
+             emailKey.size() <= 160 &&
+             emailKey.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function hasStaffInviteForCaller() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email is string &&
+             exists(/databases/$(database)/documents/staff_invites/$(request.auth.token.email.lower()));
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.userId == userId &&
+             data.email is string && data.email.size() <= 160 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.role in ['USER', 'STAFF', 'ADMIN'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStaffInvite(data, emailKey) {
+      return data.email == emailKey &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTicket(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.kind in ['PROBLEM', 'KAIZEN'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 1000 &&
+             data.proposedSolution is string && data.proposedSolution.size() <= 600 &&
+             data.expectedEffect is string && data.expectedEffect.size() <= 600 &&
+             data.status in ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'ON_REVIEW', 'REWORK', 'COMPLETED', 'REJECTED'] &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] &&
+             data.assigneeName is string && data.assigneeName.size() <= 100 &&
+             data.assigneeDepartment is string && data.assigneeDepartment.size() <= 100 &&
+             data.deadlineHours is int && data.deadlineHours >= 1 && data.deadlineHours <= 720 &&
+             data.dueAtMillis is int && data.dueAtMillis > 0 &&
+             data.reactionMinutes is int && data.reactionMinutes >= 0 && data.reactionMinutes <= 100000 &&
+             data.resolutionMinutes is int && data.resolutionMinutes >= 0 && data.resolutionMinutes <= 500000 &&
+             data.overdue is bool &&
+             data.reopenedCount is int && data.reopenedCount >= 0 && data.reopenedCount <= 100 &&
+             data.delayReason is string && data.delayReason.size() <= 400 &&
+             data.completionComment is string && data.completionComment.size() <= 600 &&
+             data.rejectionReason is string && data.rejectionReason.size() <= 600 &&
+             data.feasibilityNote is string && data.feasibilityNote.size() <= 400 &&
+             data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.resourceEstimate is string && data.resourceEstimate.size() <= 200 &&
+             data.beforePhotoBase64 is string && data.beforePhotoBase64.size() <= 60000 &&
+             data.afterPhotoBase64 is string && data.afterPhotoBase64.size() <= 60000 &&
+             data.rating is int && data.rating >= 0 && data.rating <= 5 &&
+             data.ratingFeedback is string && data.ratingFeedback.size() <= 400 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStaffMember(data) {
+      return data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+             data.specialization is string && data.specialization.size() >= 2 && data.specialization.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.ticketId is string && data.ticketId.size() >= 1 && data.ticketId.size() <= 128 &&
+             data.ticketTitle is string && data.ticketTitle.size() >= 1 && data.ticketTitle.size() <= 140 &&
+             data.actorRole in ['USER', 'STAFF', 'ADMIN', 'SYSTEM'] &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 120 &&
+             data.details is string && data.details.size() <= 400 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientUid is string && data.recipientUid.size() <= 128 &&
+             data.ticketId is string && data.ticketId.size() >= 1 && data.ticketId.size() <= 128 &&
+             data.targetRole in ['USER', 'STAFF', 'ADMIN'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 300 &&
+             data.unread is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /user_accounts/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Users register strictly as USER (or STAFF only if pre-authorized in staff_invites; ADMIN only for creator email)
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming(), userId) &&
+                       (
+                         (isAdmin() && incoming().role == 'ADMIN') ||
+                         (hasStaffInviteForCaller() && incoming().role == 'STAFF') ||
+                         (incoming().role == 'USER')
+                       );
+
+      // Non-admin users can only update displayName/email/updatedAt (never role!); Admin can promote/demote USER <-> STAFF (never grant ADMIN)
+      allow update: if isValidId(userId) &&
+                       isValidUserAccount(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() &&
+                          incoming().role in ['USER', 'STAFF', 'ADMIN'] &&
+                          (incoming().role != 'ADMIN' || userId == request.auth.uid) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'email', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                          incoming().role == existing().role &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /staff_invites/{emailKey} {
+      allow get: if isValidEmailKey(emailKey) &&
+                    (isAdmin() || (isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email.lower() == emailKey));
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidEmailKey(emailKey) &&
+                       incoming().keys().hasAll(['email', 'fullName', 'department', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['email', 'fullName', 'department', 'grantedBy', 'createdAt']) &&
+                       isValidStaffInvite(incoming(), emailKey);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidEmailKey(emailKey);
+    }
+
+    match /campus_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || isStaff() || (isSignedIn() && existing().authorUid == request.auth.uid));
+      allow list: if isAdmin() || isStaff() || (isSignedIn() && existing().authorUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(ticketId) &&
+                       incoming().keys().hasAll([
+                         'authorUid', 'kind', 'title', 'category', 'location', 'description',
+                         'proposedSolution', 'expectedEffect', 'status', 'priority',
+                         'assigneeName', 'assigneeDepartment', 'deadlineHours', 'dueAtMillis',
+                         'reactionMinutes', 'resolutionMinutes', 'overdue', 'reopenedCount',
+                         'delayReason', 'completionComment', 'rejectionReason', 'feasibilityNote',
+                         'riskLevel', 'resourceEstimate', 'beforePhotoBase64', 'afterPhotoBase64',
+                         'rating', 'ratingFeedback', 'authorName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorUid', 'kind', 'title', 'category', 'location', 'description',
+                         'proposedSolution', 'expectedEffect', 'status', 'priority',
+                         'assigneeName', 'assigneeDepartment', 'deadlineHours', 'dueAtMillis',
+                         'reactionMinutes', 'resolutionMinutes', 'overdue', 'reopenedCount',
+                         'delayReason', 'completionComment', 'rejectionReason', 'feasibilityNote',
+                         'riskLevel', 'resourceEstimate', 'beforePhotoBase64', 'afterPhotoBase64',
+                         'rating', 'ratingFeedback', 'authorName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTicket(incoming()) &&
+                       (
+                         isAdmin() ||
+                         (incoming().authorUid == request.auth.uid &&
+                          incoming().status == 'NEW' &&
+                          incoming().rating == 0 &&
+                          incoming().reopenedCount == 0 &&
+                          incoming().assigneeName == '' &&
+                          incoming().rejectionReason == '')
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(ticketId) &&
+                       isValidTicket(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'title', 'category', 'location', 'description', 'proposedSolution',
+                            'expectedEffect', 'status', 'priority', 'assigneeName', 'assigneeDepartment',
+                            'deadlineHours', 'dueAtMillis', 'reactionMinutes', 'resolutionMinutes',
+                            'overdue', 'reopenedCount', 'delayReason', 'completionComment',
+                            'rejectionReason', 'feasibilityNote', 'riskLevel', 'resourceEstimate',
+                            'beforePhotoBase64', 'afterPhotoBase64', 'rating', 'ratingFeedback', 'updatedAt'
+                          ])) ||
+                         (isStaff() &&
+                          existing().status in ['ASSIGNED', 'IN_PROGRESS', 'REWORK'] &&
+                          incoming().status in ['IN_PROGRESS', 'ON_REVIEW', 'ASSIGNED', 'REWORK'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'assigneeName', 'delayReason', 'completionComment',
+                            'afterPhotoBase64', 'reactionMinutes', 'resolutionMinutes', 'overdue', 'updatedAt'
+                          ])) ||
+                         (isOwner(existing().authorUid) &&
+                          existing().status == 'ON_REVIEW' &&
+                          incoming().status in ['COMPLETED', 'REWORK'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'rating', 'ratingFeedback', 'reopenedCount', 'overdue', 'resolutionMinutes', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    match /campus_staff/{staffId} {
+      allow get: if isValidId(staffId) && (isAdmin() || isStaff());
+      allow list: if isAdmin() || isStaff();
+      allow create: if isAdmin() &&
+                       isValidId(staffId) &&
+                       incoming().keys().hasAll(['fullName', 'department', 'specialization', 'phone', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['fullName', 'department', 'specialization', 'phone', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidStaffMember(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(staffId) &&
+                       isValidStaffMember(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'department', 'specialization', 'phone', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(staffId);
+    }
+
+    match /campus_history/{historyId} {
+      allow get: if isAdmin() && isValidId(historyId);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(historyId) &&
+                       incoming().keys().hasAll(['actorUid', 'ticketId', 'ticketTitle', 'actorRole', 'actorName', 'action', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'ticketId', 'ticketTitle', 'actorRole', 'actorName', 'action', 'details', 'createdAt']) &&
+                       isValidHistoryEntry(incoming()) &&
+                       (isAdmin() || (incoming().actorUid == request.auth.uid && incoming().actorRole in ['USER', 'STAFF']));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(historyId);
+    }
+
+    match /campus_notifications/{notifId} {
+      allow get: if isValidId(notifId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().recipientUid == request.auth.uid) ||
+        (isStaff() && existing().targetRole == 'STAFF')
+      );
+      allow list: if isAdmin() ||
+                     (isSignedIn() && existing().recipientUid == request.auth.uid) ||
+                     (isStaff() && existing().targetRole == 'STAFF');
+      allow create: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       incoming().keys().hasAll(['recipientUid', 'ticketId', 'targetRole', 'title', 'message', 'unread', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['recipientUid', 'ticketId', 'targetRole', 'title', 'message', 'unread', 'createdAt', 'updatedAt']) &&
+                       isValidNotification(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       isValidNotification(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['unread', 'updatedAt']) &&
+                       (isAdmin() || existing().recipientUid == request.auth.uid || (isStaff() && existing().targetRole == 'STAFF'));
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+  }
+}
